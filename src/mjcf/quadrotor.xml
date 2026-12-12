@@ -1,0 +1,38 @@
+<mujoco model="quadrotor">
+  <option density="1.2" viscosity="0.00002" integrator="RK4" />
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.6 0.8 1.0" rgb2="0.95 0.98 1.0" width="512" height="3072"/>
+    <texture type="2d" name="groundplane" builtin="checker" mark="edge" rgb1="0.82 0.85 0.88" rgb2="0.94 0.96 0.98" markrgb="0.6 0.65 0.7" width="300" height="300"/>
+    <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="5 5" reflectance="0.1"/>
+  </asset>
+  <worldbody>
+    <light directional="true" pos="0 0 5" dir="0 0 -1" ambient="0.4 0.4 0.4" diffuse="0.8 0.8 0.8"/>
+    <geom name="floor" type="plane" size="0 0 0.05" material="groundplane"/>
+    <body name="quadrotor" pos="0 0 0.098">
+      <freejoint name="root"/>
+      <geom name="body" type="box" size="0.08 0.08 0.04" pos="0 0 0" rgba="1 0 0 1" mass="1.7005"/>
+      <geom name="rotor_1" type="cylinder" size="0.127 0.004" pos="0.177 0.177 0.03" rgba="1 0 0 1" mass="0.073" contype="0" conaffinity="0"/>
+      <geom name="rotor_2" type="cylinder" size="0.127 0.004" pos="-0.177 0.177 0.03" rgba="1 0 0 1" mass="0.073" contype="0" conaffinity="0"/>
+      <geom name="rotor_3" type="cylinder" size="0.127 0.004" pos="0.177 -0.177 0.03" rgba="1 0 0 1" mass="0.073" contype="0" conaffinity="0"/>
+      <geom name="rotor_4" type="cylinder" size="0.127 0.004" pos="-0.177 -0.177 0.03" rgba="1 0 0 1" mass="0.073" contype="0" conaffinity="0"/>
+      <geom type="capsule" size="0.008" mass="0.073" fromto="-0.11 0.09 -0.09 0.11 0.09 -0.09" rgba="1 0 0 1"/>
+      <geom type="capsule" size="0.008" mass="0.073" fromto="-0.11 -0.09 -0.09 0.11 -0.09 -0.09" rgba="1 0 0 1" />
+      <site name="imu" pos="0 0 0" size="0.01" rgba="0 0 0 0" />
+      <site name="thrust_1" pos="0.177 -0.177 0.03" size="0.01" rgba="0 0 0 0" />
+      <site name="thrust_2" pos="-0.177 0.177 0.03" size="0.01" rgba="0 0 0 0" />
+      <site name="thrust_3" pos="0.177 0.177 0.03" size="0.01" rgba="0 0 0 0" />
+      <site name="thrust_4" pos="-0.177 -0.177 0.03" size="0.01" rgba="0 0 0 0" />
+    </body>
+  </worldbody>
+  <actuator>
+    <motor name="motor_1" site="thrust_1" ctrllimited="true" ctrlrange="0 14.715" gear="0 0 1 0 0 -0.0155" />
+    <motor name="motor_2" site="thrust_2" ctrllimited="true" ctrlrange="0 14.715" gear="0 0 1 0 0 -0.0155" />
+    <motor name="motor_3" site="thrust_3" ctrllimited="true" ctrlrange="0 14.715" gear="0 0 1 0 0 0.0155" />
+    <motor name="motor_4" site="thrust_4" ctrllimited="true" ctrlrange="0 14.715" gear="0 0 1 0 0 0.0155" />
+  </actuator>
+  <sensor>
+    <accelerometer name="imu_acc" site="imu"/>
+    <gyro name="imu_gyro" site="imu"/>
+    <framequat name="imu_quat" objtype="site" objname="imu"/>
+  </sensor>
+</mujoco>
