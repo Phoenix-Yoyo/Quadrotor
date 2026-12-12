@@ -4,3 +4,8 @@ __pycache__/
 *.so
 *.o
 *.pyc
+*.pt
+*.pth
+*.npy
+*.csv
+.vscode/
