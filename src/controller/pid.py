@@ -20,7 +20,7 @@ class PIDController:
     def reset(self):
         self.integral = np.zeros(3)
 
-    def compute(self, qpos, qvel, target_pos, target_vel=np.zeros(3)):
+    def compute(self, qpos, qvel, target_pos, target_vel=np.zeros(3), target_acc=np.zeros(3)):
         pos = qpos[:3]
         vel = qvel[:3]
         quat = np.array([qpos[4], qpos[5], qpos[6], qpos[3]])
@@ -30,7 +30,7 @@ class PIDController:
         err_vel = target_vel - vel
 
         self.integral = np.clip(self.integral + err * self.dt, -2.0, 2.0)
-        a_des = self.kp * err + self.ki * self.integral + self.kd * err_vel
+        a_des = target_acc + self.kp * err + self.ki * self.integral + self.kd * err_vel
         T = self.mass * (self.g + a_des[2]) / np.cos(euler[0]) / np.cos(euler[1])
         pitch_des = np.clip((a_des[0] * np.cos(euler[2])+ a_des[1] * np.sin(euler[2])) / self.g, -0.5, 0.5)
         roll_des = np.clip((a_des[0] * np.sin(euler[2]) - a_des[1] * np.cos(euler[2])) / self.g, -0.5, 0.5)
