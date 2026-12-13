@@ -28,15 +28,15 @@ viewer = sim.viewer()
 err_history = []
 
 target_pos = np.array([0, 0, 1.5])
-target_vel = np.array([0, 0, 0])
+target_vel = np.zeros(3)
+target_acc = np.zeros(3)
 
 while viewer.is_running():
     qpos, qvel = sim.get_state()
     if sim.v.time > 2:
         err_history.append(qpos[0:3] - target_pos)
-        target_pos = traj.get_point(sim.v.time - 2)
-        target_vel = traj.get_velocity(sim.v.time - 2)
-    sim.step(ctrl=PID.compute(qpos=qpos, qvel=qvel, target_pos=target_pos, target_vel=target_vel))
+        target_pos, target_vel, target_acc = traj.reference(sim.v.time - 2, T_ramp=3)
+    sim.step(ctrl=PID.compute(qpos=qpos, qvel=qvel, target_pos=target_pos, target_vel=target_vel, target_acc=target_acc))
     viewer.sync()
     time.sleep(sim.m.opt.timestep)
 
