@@ -32,7 +32,7 @@ class Lissajous:
 
     def time_scaling(self, t, T_ramp):
         if t < T_ramp:
-            return t**2 / (2 * T_ramp), t / T_ramp, 1 / T_ramp
+            return t / 2 - T_ramp / (2 * np.pi) * np.sin(np.pi * t / T_ramp), (1 - np.cos((np.pi * t) / T_ramp)) / 2, np.pi / (2 * T_ramp) * np.sin((np.pi * t) / T_ramp)
         return t - T_ramp / 2, 1, 0
 
     def reference(self, t, T_ramp=3):
