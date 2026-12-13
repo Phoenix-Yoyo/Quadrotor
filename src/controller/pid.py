@@ -32,8 +32,8 @@ class PIDController:
         self.integral = np.clip(self.integral + err * self.dt, -2.0, 2.0)
         a_des = target_acc + self.kp * err + self.ki * self.integral + self.kd * err_vel
         T = self.mass * (self.g + a_des[2]) / np.cos(euler[0]) / np.cos(euler[1])
-        pitch_des = np.clip((a_des[0] * np.cos(euler[2])+ a_des[1] * np.sin(euler[2])) / self.g, -0.5, 0.5)
-        roll_des = np.clip((a_des[0] * np.sin(euler[2]) - a_des[1] * np.cos(euler[2])) / self.g, -0.5, 0.5)
+        pitch_des = np.clip(np.arctan2(a_des[0] * np.cos(euler[2])+ a_des[1] * np.sin(euler[2]), self.g + a_des[2]), -0.5, 0.5)
+        roll_des = np.clip(np.arctan2((a_des[0] * np.sin(euler[2]) - a_des[1] * np.cos(euler[2])) * np.cos(pitch_des), self.g + a_des[2]), -0.5, 0.5)
 
         tau_x = self.kp_att[0] * (roll_des - euler[0]) - self.kd_att[0] * omega[0]
         tau_y = self.kp_att[1] * (pitch_des - euler[1]) - self.kd_att[1] * omega[1]
