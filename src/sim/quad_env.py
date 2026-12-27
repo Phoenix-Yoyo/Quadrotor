@@ -77,19 +77,21 @@ class QuadEnv(VecEnv):
             | (error[:, 2] > 5.5)
             | timeout
         )
-
-        self.target[:] = torch.where(
-            done.unsqueeze(-1),
-            torch.stack(
-                [
-                    6 * torch.rand(self.num_envs, device=self.device) - 3,
-                    6 * torch.rand(self.num_envs, device=self.device) - 3,
-                    4 * torch.rand(self.num_envs, device=self.device) + 1,
-                ],
-                dim=-1,
-            ),
-            self.target,
-        )
+        if done.any():
+            self.target[:] = torch.where(
+                done.unsqueeze(-1),
+                torch.stack(
+                    [
+                        6 * torch.rand(self.num_envs, device=self.device) - 3,
+                        6 * torch.rand(self.num_envs, device=self.device) - 3,
+                        4 * torch.rand(self.num_envs, device=self.device) + 1,
+                    ],
+                    dim=-1,
+                ),
+                self.target,
+            )
+            self.sim.reset(env_mask=done)
+            obs = self.get_observations()
 
         self.episode_length_buf = torch.where(
             done,
@@ -97,7 +99,5 @@ class QuadEnv(VecEnv):
             self.episode_length_buf + 1,
         )
 
-        self.sim.reset(env_mask=done)
         extra = {"time_outs": timeout}
-        obs = self.get_observations()
         return obs, reward, done, extra
