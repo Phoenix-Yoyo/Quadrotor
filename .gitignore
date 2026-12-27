@@ -1,6 +1,7 @@
 acados/
 mujoco_playground/
 c_generated_code/
+logs/
 __pycache__/
 *.so
 *.o

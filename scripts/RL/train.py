@@ -1,3 +1,4 @@
+import argparse
 import dataclasses
 from datetime import datetime
 
@@ -7,35 +8,43 @@ from mujoco_playground.rl.rsl_rl.train import OnPolicyRunnerTB
 
 from src.sim.quad_env import QuadEnv
 
+parser = argparse.ArgumentParser()
+parser.add_argument("--nworld", type=int, default=1024)
+parser.add_argument("--max_iterations", type=int, default=1000)
+parser.add_argument("--entropy_coef", type=float, default=0.02)
+
+args = parser.parse_args()
+
 
 @dataclasses.dataclass
 class QuadrotorRslRlOnPolicyRunnerCfg(rsl_config.RslRlOnPolicyRunnerCfg):
-  """Config for Quadrotor."""
+    """Config for Quadrotor."""
 
-  max_iterations: int = 1000
+    max_iterations: int = args.max_iterations
 
-  obs_groups: dict[str, list[str]] = dataclasses.field(
-      default_factory=lambda: {
-          "actor": ["policy"],
-          "critic": ["policy"],
-      }
-  )
+    obs_groups: dict[str, list[str]] = dataclasses.field(
+        default_factory=lambda: {
+            "actor": ["policy"],
+            "critic": ["policy"],
+        }
+    )
 
-  def __post_init__(self):
-    self.algorithm.entropy_coef = 0.02
+    def __post_init__(self):
+        self.algorithm.entropy_coef = args.entropy_coef
+
 
 env = QuadEnv()
 env_cfg_fn = env.quad_env
 
 env_registry.register(
-  "quadrotor",
-  QuadrotorRslRlOnPolicyRunnerCfg(),
-  env_cfg_fn=env_cfg_fn,
+    "quadrotor",
+    QuadrotorRslRlOnPolicyRunnerCfg(),
+    env_cfg_fn=env_cfg_fn,
 )
 
 entry = env_registry.get("quadrotor")
 agent_cfg = entry.runner_cfg
-sim_env = entry.env_builder(nworld=1024, device="cuda:0")
+sim_env = entry.env_builder(nworld=args.nworld, device="cuda:0")
 
 env = vecenv_wrapper.RslRlVecEnvWrapper(
     sim_env,
