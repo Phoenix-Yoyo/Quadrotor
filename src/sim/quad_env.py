@@ -84,8 +84,8 @@ class QuadEnv(VecEnv):
         k4 = 0.5
         omega1 = 3
         omega2 = 0.3
-        omega3 = 0.5
-        omega4 = 0.5
+        omega3 = 0.3
+        omega4 = 0.3
 
         reward = (
             omega1 * torch.exp(-k1 * error.sum(dim=-1))
