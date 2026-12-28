@@ -1,0 +1,70 @@
+from datetime import datetime
+
+import torch
+from rsl_rl.runners import OnPolicyRunner
+
+from src.sim.quad_env import QuadEnv
+
+
+class RLController:
+    def __init__(
+        self,
+        device="cuda:0",
+    ):
+        self.device = device
+
+    def train(
+        self,
+        num_envs=4096,
+        max_episode_length=3000,
+        entropy_coef=0.001,
+        num_learning_iterations=1000,
+        init_at_random_ep_len=True,
+    ):
+        log_dir = f"logs/{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+
+        env = QuadEnv(
+            num_envs=num_envs,
+            max_episode_length=max_episode_length,
+            device=self.device,
+        )
+        runner = OnPolicyRunner(
+            env=env,
+            train_cfg={
+                "obs_groups": {
+                    "actor": ["error", "qpos_q", "qvel", "pre_ctrl"],
+                    "critic": ["error", "qpos_q", "qvel", "pre_ctrl"],
+                },
+                "num_steps_per_env": 32,
+                "save_interval": 100,
+                "algorithm": {
+                    "class_name": "PPO",
+                    "entropy_coef": entropy_coef,
+                    "desired_kl": 0.002,
+                },
+                "actor": {
+                    "class_name": "MLPModel",
+                    "distribution_cfg": {"class_name": "GaussianDistribution"},
+                    "obs_normalization": True,
+                },
+                "critic": {"class_name": "MLPModel", "obs_normalization": True},
+            },
+            device=self.device,
+            log_dir=log_dir,
+        )
+
+        runner.learn(
+            num_learning_iterations=num_learning_iterations,
+            init_at_random_ep_len=init_at_random_ep_len,
+        )
+
+        runner.export_policy_to_jit(path=f"{log_dir}/exported")
+
+    def load(self, path: str):
+        self.model = torch.jit.load(f=path, map_location=self.device)
+        self.model.eval()
+
+    def eval(self, obs):
+        obs = torch.from_numpy(obs).to(self.device)
+        with torch.inference_mode():
+            return self.model(obs).cpu().numpy()

@@ -1,39 +1,22 @@
-from rsl_rl.runners import OnPolicyRunner
-from src.sim.quad_env import QuadEnv
-from datetime import datetime
 import argparse
-parser = argparse.ArgumentParser()
-parser.add_argument("--num_envs", type=int, default=4096)
-parser.add_argument("--max_episode_length", type=int, default=30000)
-parser.add_argument("--device", type=str, default="cuda:0")
-args = parser.parse_args()
-    
-env = QuadEnv(num_envs=args.num_envs, max_episode_length=args.max_episode_length, device=args.device)
-runner = OnPolicyRunner(
-    env=env,
-    train_cfg={
-        "obs_groups": {
-            "actor": ["error", "qpos_q", "qvel"],
-            "critic": ["error", "qpos_q", "qvel"],
-        },
-        "num_steps_per_env": 32,
-        "save_interval": 100,
-        "algorithm": {
-            "class_name": "PPO",
-            "entropy_coef": 0.001,
-        },
-        "actor": {
-            "class_name": "MLPModel",
-            "distribution_cfg": {
-                "class_name": "GaussianDistribution"
-            }
-        },
-        "critic": {
-            "class_name": "MLPModel"
-        },
-    },
-    device="cuda:0",
-    log_dir=f"logs/{datetime.now().strftime('%Y%m%d_%H%M%S')}",
-)
+from src.controller.rl import RLController
 
-runner.learn(num_learning_iterations=1000)
+parser = argparse.ArgumentParser(description="RL Controller Training")
+parser.add_argument("--num_envs", type=int, default=4096, help="Number of environments")
+parser.add_argument("--max_episode_length", type=int, default=3000, help="Maximum episode length")
+parser.add_argument("--entropy_coef", type=float, default=0.001, help="Entropy coefficient")
+parser.add_argument("--num_learning_iterations", type=int, default=1000, help="Number of learning iterations")
+parser.add_argument("--init_at_random_ep_len", type=bool, default=True, help="Initialize at random episode length")
+parser.add_argument("--device", type=str, default="cuda:0", help="Device to use")
+
+args = parser.parse_args()
+
+rl_controller = RLController()
+
+rl_controller.train(
+    num_envs=args.num_envs,
+    max_episode_length=args.max_episode_length,
+    entropy_coef=args.entropy_coef,
+    num_learning_iterations=args.num_learning_iterations,
+    init_at_random_ep_len=args.init_at_random_ep_len,
+)
