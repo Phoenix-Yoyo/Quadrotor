@@ -16,7 +16,7 @@ class RLController:
     def train(
         self,
         num_envs=4096,
-        max_episode_length=3000,
+        max_episode_length=500,
         entropy_coef=0.001,
         num_learning_iterations=1000,
         init_at_random_ep_len=True,
@@ -32,15 +32,31 @@ class RLController:
             env=env,
             train_cfg={
                 "obs_groups": {
-                    "actor": ["error", "qpos_q", "qvel", "pre_ctrl"],
-                    "critic": ["error", "qpos_q", "qvel", "pre_ctrl"],
+                    "actor": [
+                        "error_pos",
+                        "qpos_q",
+                        "error_vel",
+                        "qvel_q",
+                        "error_acc",
+                        "qacc_q",
+                        "pre_ctrl",
+                    ],
+                    "critic": [
+                        "error_pos",
+                        "qpos_q",
+                        "error_vel",
+                        "qvel_q",
+                        "error_acc",
+                        "qacc_q",
+                        "pre_ctrl",
+                    ],
                 },
                 "num_steps_per_env": 32,
                 "save_interval": 100,
                 "algorithm": {
                     "class_name": "PPO",
                     "entropy_coef": entropy_coef,
-                    "desired_kl": 0.002,
+                    "desired_kl": 0.005,
                 },
                 "actor": {
                     "class_name": "MLPModel",

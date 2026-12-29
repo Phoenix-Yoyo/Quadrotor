@@ -3,11 +3,11 @@ from rsl_rl.env.vec_env import VecEnv
 from tensordict import TensorDict
 
 from src.sim.quad_warp_sim import QuadWarpSim
-
+from src.trajectories import CubicSplineInterpolator
 
 class QuadEnv(VecEnv):
     def __init__(
-        self, num_envs=1024, num_actions=4, max_episode_length=30000, device="cuda:0"
+        self, num_envs=1024, num_actions=4, max_episode_length=500, device="cuda:0"
     ):
         self.num_envs = num_envs
         self.num_actions = num_actions
@@ -18,15 +18,9 @@ class QuadEnv(VecEnv):
         self.device = device
         self.cfg = {}
         self.sim = QuadWarpSim(nworld=num_envs)
-        self.theta_max = torch.acos(torch.tensor(0.117, device=self.device))
-        self.target = torch.stack(
-            [
-                6 * torch.rand(self.num_envs, device=self.device) - 3,
-                6 * torch.rand(self.num_envs, device=self.device) - 3,
-                4 * torch.rand(self.num_envs, device=self.device) + 1,
-            ],
-            dim=-1,
-        )
+        self.traj = CubicSplineInterpolator(num_envs=num_envs, device=device)
+        self.theta_max = torch.acos(torch.tensor(0.3420, device=self.device))
+        self.target_pos, self.target_vel, self.target_acc = self.traj.reference(self.episode_length_buf * 0.01)
         q = self.rand_q()
         self.pos = torch.stack(
             [
@@ -40,20 +34,40 @@ class QuadEnv(VecEnv):
             ],
             dim=-1,
         )
+        self.vel = torch.stack(
+            [
+                8 * torch.rand(self.num_envs, device=self.device) - 4,
+                8 * torch.rand(self.num_envs, device=self.device) - 4,
+                8 * torch.rand(self.num_envs, device=self.device) - 4,
+                8 * torch.rand(self.num_envs, device=self.device) - 4,
+                8 * torch.rand(self.num_envs, device=self.device) - 4,
+                8 * torch.rand(self.num_envs, device=self.device) - 4,
+            ],
+            dim=-1,
+        )
         self.sim.reset(
             env_mask=torch.ones(self.num_envs, dtype=torch.bool, device=self.device),
             pos=self.pos,
+            vel=self.vel,
         )
         self.pre_ctrl = torch.zeros(self.num_envs, self.num_actions, device=self.device)
 
     def get_observations(self) -> TensorDict:
-        qpos, qvel = self.sim.get_state()
+        qpos, qvel, qacc = self.sim.get_state()
+        qpos[:, 3:] = torch.where(
+            (qpos[:, 3] < 0).unsqueeze(-1),
+            -qpos[:, 3:],
+            qpos[:, 3:],
+        )
 
         return TensorDict(
             {
-                "error": self.target - qpos[:, :3],
+                "error_pos": self.target_pos - qpos[:, :3],
                 "qpos_q": qpos[:, 3:],
-                "qvel": qvel,
+                "error_vel": self.target_vel - qvel[:, :3],
+                "qvel_q": qvel[:, 3:],
+                "error_acc": self.target_acc - qacc[:, :3],
+                "qacc_q": qacc[:, 3:],
                 "pre_ctrl": self.pre_ctrl,
             },
             batch_size=[self.num_envs],
@@ -63,12 +77,20 @@ class QuadEnv(VecEnv):
         self, actions: torch.Tensor
     ) -> tuple[TensorDict, torch.Tensor, torch.Tensor, dict]:
         actions_real = ((torch.clamp(actions, -1, 1) + 1) / 2) * 14.715
-        for _ in range(10):
+        for _ in range(5):
             self.sim.step(actions_real)
-        qpos, qvel = self.sim.get_state()
-        error = self.target - qpos[:, :3]
-        error = torch.abs(error)
-        qpos_q = qpos[:, 3:]
+        qpos, qvel, qacc = self.sim.get_state()
+        error_pos = self.target_pos - qpos[:, :3]
+        error_vel = self.target_vel - qvel[:, :3]
+        error_acc = self.target_acc - qacc[:, :3]
+        error_pos_ = torch.abs(error_pos)
+        error_vel_ = torch.abs(error_vel)
+        error_acc_ = torch.abs(error_acc)
+        qpos_q = torch.where(
+            (qpos[:, 3] < 0).unsqueeze(-1),
+            -qpos[:, 3:],
+            qpos[:, 3:],
+        )
         err_q = torch.cat(
             [torch.abs(1 - qpos_q[:, 0].unsqueeze(-1)), torch.abs(qpos_q[:, 1:4])],
             dim=-1,
@@ -79,19 +101,23 @@ class QuadEnv(VecEnv):
         self.pre_ctrl = actions.clone()
 
         k1 = 0.5625
-        k2 = 0.14
+        k2 = 2
         k3 = 1
         k4 = 0.5
         omega1 = 3
-        omega2 = 0.3
-        omega3 = 0.3
-        omega4 = 0.3
+        omega2 = 0.5
+        omega3 = 0.1
+        omega4 = 0.05
+        omega5 = 0
+        omega6 = 0
 
         reward = (
-            omega1 * torch.exp(-k1 * error.sum(dim=-1))
+            omega1 * torch.exp(-k1 * error_pos_.sum(dim=-1))
             + omega2 * torch.exp(-k2 * err_q.sum(dim=-1))
             + omega3 * torch.exp(-k3 * err_w.sum(dim=-1))
             + omega4 * torch.exp(-k4 * delta_action.sum(dim=-1))
+            + omega5 * torch.exp(-k2 * error_vel_.sum(dim=-1))
+            + omega6 * torch.exp(-k3 * error_acc_.sum(dim=-1))
         )
 
         r_33 = 1 - 2 * (qpos_q[:, 1] ** 2 + qpos_q[:, 2] ** 2)
@@ -99,9 +125,9 @@ class QuadEnv(VecEnv):
 
         done = (
             (r_33 < 0.117)
-            | (error[:, 0] > 6.5)
-            | (error[:, 1] > 6.5)
-            | (error[:, 2] > 5.5)
+            | (error_pos_[:, 0] > 6.5)
+            | (error_pos_[:, 1] > 6.5)
+            | (error_pos_[:, 2] > 5.5)
             | ((qpos[:, 2] < 0.1) & (self.episode_length_buf > 50))
             | timeout
         )
@@ -116,31 +142,21 @@ class QuadEnv(VecEnv):
             "time_outs": timeout,
             "log": {
                 "tilt": (r_33 < 0.117).float().mean(),
-                "err_x": (error[:, 0] > 6.5).float().mean(),
-                "err_y": (error[:, 1] > 6.5).float().mean(),
-                "err_z": (error[:, 2] > 5.5).float().mean(),
-                "err_x_mean": error[:, 0].mean(),
-                "err_y_mean": error[:, 1].mean(),
-                "err_z_mean": error[:, 2].mean(),
+                "err_x": (error_pos_[:, 0] > 6.5).float().mean(),
+                "err_y": (error_pos_[:, 1] > 6.5).float().mean(),
+                "err_z": (error_pos_[:, 2] > 5.5).float().mean(),
+                "err_x_mean": error_pos_[:, 0].mean(),
+                "err_y_mean": error_pos_[:, 1].mean(),
+                "err_z_mean": error_pos_[:, 2].mean(),
                 "delta_action_mean": delta_action.mean(),
             },
         }
+        self.target_pos, self.target_vel, self.target_acc = self.traj.reference(self.episode_length_buf * 0.01)
         obs = self.get_observations()
         return obs, reward, done, extra
 
     def reset(self, done: torch.Tensor) -> None:
-        self.target[:] = torch.where(
-            done.unsqueeze(-1),
-            torch.stack(
-                [
-                    6 * torch.rand(self.num_envs, device=self.device) - 3,
-                    6 * torch.rand(self.num_envs, device=self.device) - 3,
-                    4 * torch.rand(self.num_envs, device=self.device) + 1,
-                ],
-                dim=-1,
-            ),
-            self.target,
-        )
+        self.traj.reset(env_mask=done)
 
         q = self.rand_q()
         self.pos[:] = torch.where(
@@ -149,7 +165,7 @@ class QuadEnv(VecEnv):
                 [
                     6 * torch.rand(self.num_envs, device=self.device) - 3,
                     6 * torch.rand(self.num_envs, device=self.device) - 3,
-                    4 * torch.rand(self.num_envs, device=self.device) + 1,
+                    5 * torch.rand(self.num_envs, device=self.device) + 0.098,
                     q[:, 0],
                     q[:, 1],
                     q[:, 2],
@@ -159,12 +175,27 @@ class QuadEnv(VecEnv):
             ),
             self.pos,
         )
+        self.vel[:] = torch.where(
+            done.unsqueeze(-1),
+            torch.stack(
+                [
+                    8 * torch.rand(self.num_envs, device=self.device) - 4,
+                    8 * torch.rand(self.num_envs, device=self.device) - 4,
+                    8 * torch.rand(self.num_envs, device=self.device) - 4,
+                    8 * torch.rand(self.num_envs, device=self.device) - 4,
+                    8 * torch.rand(self.num_envs, device=self.device) - 4,
+                    8 * torch.rand(self.num_envs, device=self.device) - 4,
+                ],
+                dim=-1,
+            ),
+            self.vel,
+        )
         self.pre_ctrl = torch.where(
             done.unsqueeze(-1),
             torch.zeros(self.num_envs, self.num_actions, device=self.device),
             self.pre_ctrl,
         )
-        self.sim.reset(env_mask=done, pos=self.pos)
+        self.sim.reset(env_mask=done, pos=self.pos, vel=self.vel)
 
     def rand_q(self):
         alpha_half = (

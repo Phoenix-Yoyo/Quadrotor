@@ -13,6 +13,7 @@ class QuadWarpSim:
         self.ctrl = wp.to_torch(self.d.ctrl)
         self.qpos = wp.to_torch(self.d.qpos)
         self.qvel = wp.to_torch(self.d.qvel)
+        self.qacc = wp.to_torch(self.d.qacc)
         with wp.ScopedCapture() as self.capture:
             mjw.step(self.m, self.d)
         self.reset()
@@ -23,7 +24,7 @@ class QuadWarpSim:
         wp.capture_launch(self.capture.graph)
         
 
-    def reset(self, env_mask: torch.Tensor | None = None, pos: torch.Tensor | None = None):
+    def reset(self, env_mask: torch.Tensor | None = None, pos: torch.Tensor | None = None, vel: torch.Tensor | None = None):
         if env_mask is None:
             mjw.reset_data(self.m, self.d)
         else:
@@ -34,7 +35,14 @@ class QuadWarpSim:
                 pos,
                 self.qpos[:],
             )
+        if vel is not None:
+            self.qvel[:] = torch.where(
+                env_mask.unsqueeze(-1),
+                vel,
+                self.qvel[:],
+            )
         mjw.forward(self.m, self.d)
 
-    def get_state(self) -> tuple[torch.Tensor, torch.Tensor]:
-        return self.qpos.clone(), self.qvel.clone()
+
+    def get_state(self) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        return self.qpos.clone(), self.qvel.clone(), self.qacc.clone()
