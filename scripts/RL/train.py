@@ -17,9 +17,10 @@ parser.add_argument(
     help="Number of learning iterations",
 )
 parser.add_argument(
-    "--init_at_random_ep_len",
+    "--no_random_ep_len",
+    dest="init_at_random_ep_len",
     action="store_false",
-    help="Initialize at random episode length",
+    help="Disable random episode-length initialization",
 )
 parser.add_argument("--device", type=str, default="cuda:0", help="Device to use")
 

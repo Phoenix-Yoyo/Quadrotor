@@ -106,7 +106,7 @@ class QuadEnv(VecEnv):
         omega2 = 0.1
         omega3 = 0.1
         omega4 = 0.05
-        omega5 = 1
+        omega5 = 1.5
 
         reward = (
             omega1 * torch.exp(-k1 * error_pos_.sum(dim=-1))
@@ -117,6 +117,7 @@ class QuadEnv(VecEnv):
         )
 
         r_33 = 1 - 2 * (qpos_q[:, 1] ** 2 + qpos_q[:, 2] ** 2)
+        self.episode_length_buf += 1
         timeout = self.episode_length_buf >= self.max_episode_length
 
         done = (
@@ -129,11 +130,6 @@ class QuadEnv(VecEnv):
         )
         if done.any():
             self.reset(done)
-        self.episode_length_buf = torch.where(
-            done,
-            torch.zeros(self.num_envs, device=self.device, dtype=torch.int64),
-            self.episode_length_buf + 1,
-        )
         extra = {
             "time_outs": timeout,
             "log": {
@@ -191,6 +187,11 @@ class QuadEnv(VecEnv):
             done.unsqueeze(-1),
             torch.zeros(self.num_envs, self.num_actions, device=self.device),
             self.pre_ctrl,
+        )
+        self.episode_length_buf = torch.where(
+            done,
+            torch.zeros(self.num_envs, device=self.device, dtype=torch.int64),
+            self.episode_length_buf,
         )
         self.sim.reset(env_mask=done, pos=self.pos, vel=self.vel)
 

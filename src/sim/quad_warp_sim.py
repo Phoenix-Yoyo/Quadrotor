@@ -30,17 +30,23 @@ class QuadWarpSim:
         else:
             mjw.reset_data(self.m, self.d, reset=wp.from_torch(env_mask))
         if pos is not None:
-            self.qpos[:] = torch.where(
-                env_mask.unsqueeze(-1),
-                pos,
-                self.qpos[:],
-            )
+            if env_mask is None:
+                self.qpos[:] = pos
+            else:
+                self.qpos[:] = torch.where(
+                    env_mask.unsqueeze(-1),
+                    pos,
+                    self.qpos[:],
+                )
         if vel is not None:
-            self.qvel[:] = torch.where(
-                env_mask.unsqueeze(-1),
-                vel,
-                self.qvel[:],
-            )
+            if env_mask is None:
+                self.qvel[:] = vel
+            else:
+                self.qvel[:] = torch.where(
+                    env_mask.unsqueeze(-1),
+                    vel,
+                    self.qvel[:],
+                )
         mjw.forward(self.m, self.d)
 
 
