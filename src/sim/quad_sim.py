@@ -2,6 +2,7 @@ import mujoco
 import mujoco.viewer
 import numpy as np
 
+
 class QuadSim:
     def __init__(self, xml_path="assets/mjcf/quadrotor.xml"):
         self.m = mujoco.MjModel.from_xml_path(xml_path)
