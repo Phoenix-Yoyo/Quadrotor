@@ -4,20 +4,22 @@ import time
 import numpy as np
 from matplotlib import pyplot as plt
 
-from src.controller.pid import PIDController
 from src.controller.rl import RLController
 from src.sim.quad_sim import QuadSim
 from src.trajectories import Lissajous
 
 parser = argparse.ArgumentParser(description="RL Controller Simulation")
 parser.add_argument("--path", type=str, help="Path of model")
+parser.add_argument(
+    "--device", type=str, default="cuda:0", help="Device to use for inference"
+)
 
 args = parser.parse_args()
 
 sim = QuadSim()
 sim.reset()
 
-rl = RLController()
+rl = RLController(device=args.device)
 rl.load(args.path)
 viewer = sim.viewer()
 
@@ -37,7 +39,10 @@ while viewer.is_running():
     error_vel = target_vel - qvel[:3]
     if qpos[3] < 0:
         qpos[3:] = -qpos[3:]
-    obs = np.hstack((error_pos, qpos[3:7], error_vel, qvel[3:6], target_acc, pre_ctrl), dtype=np.float32)
+    obs = np.hstack(
+        (error_pos, qpos[3:7], error_vel, qvel[3:6], target_acc, pre_ctrl),
+        dtype=np.float32,
+    )
     ctrl = rl.eval(obs)[0]
     pre_ctrl = ctrl
     ctrl = ((ctrl + 1) / 2) * 14.715

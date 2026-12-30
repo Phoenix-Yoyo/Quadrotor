@@ -11,6 +11,9 @@ argument_parser.add_argument(
 argument_parser.add_argument(
     "--filename", type=str, required=True, help="Filename of the model"
 )
+argument_parser.add_argument(
+    "--device", type=str, default="cuda:0", help="Device to use for inference"
+)
 args = argument_parser.parse_args()
 
 num_envs = 1
@@ -20,7 +23,7 @@ entropy_coef = 0.001
 env = QuadEnv(
     num_envs=num_envs,
     max_episode_length=max_episode_length,
-    device="cuda:0",
+    device=args.device,
 )
 runner = OnPolicyRunner(
     env=env,
@@ -57,7 +60,7 @@ runner = OnPolicyRunner(
         },
         "critic": {"class_name": "MLPModel", "obs_normalization": True},
     },
-    device="cuda:0",
+    device=args.device,
 )
 
 runner.load(path=f"{args.path}/{args.filename}")
