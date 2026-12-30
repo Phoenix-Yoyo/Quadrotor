@@ -66,8 +66,7 @@ class QuadEnv(VecEnv):
                 "qpos_q": qpos[:, 3:],
                 "error_vel": self.target_vel - qvel[:, :3],
                 "qvel_q": qvel[:, 3:],
-                "error_acc": self.target_acc - qacc[:, :3],
-                "qacc_q": qacc[:, 3:],
+                "target_acc": self.target_acc,
                 "pre_ctrl": self.pre_ctrl,
             },
             batch_size=[self.num_envs],
@@ -79,13 +78,10 @@ class QuadEnv(VecEnv):
         actions_real = ((torch.clamp(actions, -1, 1) + 1) / 2) * 14.715
         for _ in range(5):
             self.sim.step(actions_real)
-        qpos, qvel, qacc = self.sim.get_state()
+        self.target_pos, self.target_vel, self.target_acc = self.traj.reference(self.episode_length_buf * 0.01 + 0.01)
+        qpos, qvel = self.sim.get_state()[:2]
         error_pos = self.target_pos - qpos[:, :3]
-        error_vel = self.target_vel - qvel[:, :3]
-        error_acc = self.target_acc - qacc[:, :3]
         error_pos_ = torch.abs(error_pos)
-        error_vel_ = torch.abs(error_vel)
-        error_acc_ = torch.abs(error_acc)
         qpos_q = torch.where(
             (qpos[:, 3] < 0).unsqueeze(-1),
             -qpos[:, 3:],
@@ -99,25 +95,25 @@ class QuadEnv(VecEnv):
 
         delta_action = torch.abs(actions - self.pre_ctrl)
         self.pre_ctrl = actions.clone()
+        yaw = torch.abs(torch.atan2(2 * (qpos_q[:, 0] * qpos_q[:, 3] + qpos_q[:, 1] * qpos_q[:, 2]), 1 - 2 * (qpos_q[:, 2] ** 2 + qpos_q[:, 3] ** 2)))
 
         k1 = 0.5625
         k2 = 2
         k3 = 1
         k4 = 0.5
+        k5 = 0.5
         omega1 = 3
-        omega2 = 0.5
+        omega2 = 0.1
         omega3 = 0.1
         omega4 = 0.05
-        omega5 = 0
-        omega6 = 0
+        omega5 = 1
 
         reward = (
             omega1 * torch.exp(-k1 * error_pos_.sum(dim=-1))
             + omega2 * torch.exp(-k2 * err_q.sum(dim=-1))
             + omega3 * torch.exp(-k3 * err_w.sum(dim=-1))
             + omega4 * torch.exp(-k4 * delta_action.sum(dim=-1))
-            + omega5 * torch.exp(-k2 * error_vel_.sum(dim=-1))
-            + omega6 * torch.exp(-k3 * error_acc_.sum(dim=-1))
+            + omega5 * torch.exp(-k5 * yaw)
         )
 
         r_33 = 1 - 2 * (qpos_q[:, 1] ** 2 + qpos_q[:, 2] ** 2)
@@ -149,6 +145,7 @@ class QuadEnv(VecEnv):
                 "err_y_mean": error_pos_[:, 1].mean(),
                 "err_z_mean": error_pos_[:, 2].mean(),
                 "delta_action_mean": delta_action.mean(),
+                "yaw_mean": yaw.mean(),
             },
         }
         self.target_pos, self.target_vel, self.target_acc = self.traj.reference(self.episode_length_buf * 0.01)

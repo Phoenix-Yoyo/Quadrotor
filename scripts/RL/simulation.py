@@ -35,10 +35,9 @@ while viewer.is_running():
         target_pos, target_vel, target_acc = traj.reference(sim.v.time - 2, T_ramp=3)
     error_pos = target_pos - qpos[:3]
     error_vel = target_vel - qvel[:3]
-    error_acc = target_acc - sim.v.qacc[:3]
     if qpos[3] < 0:
         qpos[3:] = -qpos[3:]
-    obs = np.hstack((error_pos, qpos[3:7], error_vel, qvel[3:6], error_acc, sim.v.qacc[3:6], pre_ctrl), dtype=np.float32)
+    obs = np.hstack((error_pos, qpos[3:7], error_vel, qvel[3:6], target_acc, pre_ctrl), dtype=np.float32)
     ctrl = rl.eval(obs)[0]
     pre_ctrl = ctrl
     ctrl = ((ctrl + 1) / 2) * 14.715

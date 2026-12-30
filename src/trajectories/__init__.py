@@ -174,7 +174,7 @@ class CubicSplineInterpolator:
                     6 * torch.rand(self.num_envs, self.num_points, device=self.device)
                     - 3,
                     5 * torch.rand(self.num_envs, self.num_points, device=self.device)
-                    + 0.098,
+                    + 1.0,
                 ],
                 dim=-1,
             ),
