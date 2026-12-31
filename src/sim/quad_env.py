@@ -5,6 +5,7 @@ from tensordict import TensorDict
 from src.sim.quad_warp_sim import QuadWarpSim
 from src.trajectories import CubicSplineInterpolator
 
+
 class QuadEnv(VecEnv):
     def __init__(
         self, num_envs=1024, num_actions=4, max_episode_length=500, device="cuda:0"
@@ -17,10 +18,12 @@ class QuadEnv(VecEnv):
         )
         self.device = device
         self.cfg = {}
-        self.sim = QuadWarpSim(nworld=num_envs)
+        self.sim = QuadWarpSim(nworld=num_envs, device=device)
         self.traj = CubicSplineInterpolator(num_envs=num_envs, device=device)
         self.theta_max = torch.acos(torch.tensor(0.3420, device=self.device))
-        self.target_pos, self.target_vel, self.target_acc = self.traj.reference(self.episode_length_buf * 0.01)
+        self.target_pos, self.target_vel, self.target_acc = self.traj.reference(
+            self.episode_length_buf * 0.01
+        )
         q = self.rand_q()
         self.pos = torch.stack(
             [
@@ -75,10 +78,20 @@ class QuadEnv(VecEnv):
     def step(
         self, actions: torch.Tensor
     ) -> tuple[TensorDict, torch.Tensor, torch.Tensor, dict]:
-        actions_real = ((torch.clamp(actions, -1, 1) + 1) / 2) * 14.715
+        actions_real = torch.stack(
+            [
+                (torch.clamp(actions[:, 0], -1, 1) + 1) / 2 * 4 * 14.715,
+                (torch.clamp(actions[:, 1], -1, 1)) * 5,
+                (torch.clamp(actions[:, 2], -1, 1)) * 5,
+                (torch.clamp(actions[:, 3], -1, 1)) * 5,
+            ],
+            dim=-1,
+        )
         for _ in range(5):
             self.sim.step(actions_real)
-        self.target_pos, self.target_vel, self.target_acc = self.traj.reference(self.episode_length_buf * 0.01 + 0.01)
+        self.target_pos, self.target_vel, self.target_acc = self.traj.reference(
+            self.episode_length_buf * 0.01 + 0.01
+        )
         qpos, qvel = self.sim.get_state()[:2]
         error_pos = self.target_pos - qpos[:, :3]
         error_pos_ = torch.abs(error_pos)
@@ -95,25 +108,36 @@ class QuadEnv(VecEnv):
 
         delta_action = torch.abs(actions - self.pre_ctrl)
         self.pre_ctrl = actions.clone()
-        yaw = torch.abs(torch.atan2(2 * (qpos_q[:, 0] * qpos_q[:, 3] + qpos_q[:, 1] * qpos_q[:, 2]), 1 - 2 * (qpos_q[:, 2] ** 2 + qpos_q[:, 3] ** 2)))
+        yaw = torch.abs(
+            torch.atan2(
+                2 * (qpos_q[:, 0] * qpos_q[:, 3] + qpos_q[:, 1] * qpos_q[:, 2]),
+                1 - 2 * (qpos_q[:, 2] ** 2 + qpos_q[:, 3] ** 2),
+            )
+        )
 
-        k1 = 0.5625
-        k2 = 2
-        k3 = 1
-        k4 = 0.5
-        k5 = 0.5
+        k1 = 0.5
+        k2 = 0.5
+        k3 = 0.6
+        k4 = 2
+        k5 = 1
+        k6 = 1.5
+        k7 = 0.5
         omega1 = 3
-        omega2 = 0.1
-        omega3 = 0.1
-        omega4 = 0.05
-        omega5 = 1.5
+        omega2 = 3
+        omega3 = 3
+        omega4 = 0.1
+        omega5 = 0.1
+        omega6 = 0.2
+        omega7 = 1.5
 
         reward = (
-            omega1 * torch.exp(-k1 * error_pos_.sum(dim=-1))
-            + omega2 * torch.exp(-k2 * err_q.sum(dim=-1))
-            + omega3 * torch.exp(-k3 * err_w.sum(dim=-1))
-            + omega4 * torch.exp(-k4 * delta_action.sum(dim=-1))
-            + omega5 * torch.exp(-k5 * yaw)
+            omega1 * torch.exp(-k1 * error_pos_[:, 0])
+            + omega2 * torch.exp(-k2 * error_pos_[:, 1])
+            + omega3 * torch.exp(-k3 * error_pos_[:, 2])
+            + omega4 * torch.exp(-k4 * err_q.sum(dim=-1))
+            + omega5 * torch.exp(-k5 * err_w.sum(dim=-1))
+            + omega6 * torch.exp(-k6 * delta_action.sum(dim=-1))
+            + omega7 * torch.exp(-k7 * yaw)
         )
 
         r_33 = 1 - 2 * (qpos_q[:, 1] ** 2 + qpos_q[:, 2] ** 2)
@@ -144,7 +168,9 @@ class QuadEnv(VecEnv):
                 "yaw_mean": yaw.mean(),
             },
         }
-        self.target_pos, self.target_vel, self.target_acc = self.traj.reference(self.episode_length_buf * 0.01)
+        self.target_pos, self.target_vel, self.target_acc = self.traj.reference(
+            self.episode_length_buf * 0.01
+        )
         obs = self.get_observations()
         return obs, reward, done, extra
 
