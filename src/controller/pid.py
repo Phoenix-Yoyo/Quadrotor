@@ -26,16 +26,17 @@ class PIDController:
 
         self.integral = np.clip(self.integral + err * self.dt, -2.0, 2.0)
         a_des = target_acc + self.kp * err + self.ki * self.integral + self.kd * err_vel
-        f_des = np.maximum(1e-6, self.mass * (a_des + np.array([0, 0, self.g])))
+        f_des = self.mass * (a_des + np.array([0, 0, self.g]))
+        f_des[2] = max(f_des[2], 1e-8)
         z_b = [
             2 * (quat[1] * quat[3] + quat[0] * quat[2]),
             2 * (quat[2] * quat[3] - quat[0] * quat[1]),
             1 - 2 * (quat[1] ** 2 + quat[2] ** 2),
         ]
         T = np.clip(np.dot(f_des, z_b), 0, 4 * 14.715)
-        z_b_des = f_des / np.linalg.norm(f_des)
+        z_b_des = f_des / np.maximum(1e-8, np.linalg.norm(f_des))
         q_des_raw = np.array([1 + z_b_des[2], -z_b_des[1], z_b_des[0], 0])
-        q_des = q_des_raw / np.linalg.norm(q_des_raw)
+        q_des = q_des_raw / np.maximum(1e-8, np.linalg.norm(q_des_raw))
         quat = (
             [-quat[0], -quat[1], -quat[2], -quat[3]]
             if np.dot(quat, q_des) < 0
