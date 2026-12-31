@@ -75,7 +75,9 @@ class RLController:
         )
 
         if continue_training:
-            runner.load(path=f"{log_dir}/{file_name.removesuffix('.pt')}.pt")
+            if path is None or file_name is None:
+                raise ValueError("path and file_name are required when continue_training is enabled")
+            runner.load(path=f"{path}/{file_name.removesuffix('.pt')}.pt")
 
         runner.learn(
             num_learning_iterations=num_learning_iterations,

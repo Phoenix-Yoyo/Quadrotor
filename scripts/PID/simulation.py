@@ -20,7 +20,7 @@ PID = PIDController(
     dt=sim.m.opt.timestep,
 )
 
-traj = Lissajous(a=1, b=2, c=1, delta_x=0, delta_y=0, delta_z=1.5, A=2.5, B=2.5, C=0, omega=0.6)
+traj = Lissajous(a=1, b=2, c=1, delta_x=0, delta_y=0, delta_z=0, z=5, A=2.5, B=2.5, C=2.5, omega=0.6)
 
 viewer = sim.viewer()
 

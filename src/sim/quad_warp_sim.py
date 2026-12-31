@@ -27,6 +27,7 @@ class QuadWarpSim:
             self.m_inv = torch.tensor(
                 [[1, 1, 1, 1], [-d, d, d, -d], [-d, d, -d, d], [-c, -c, c, c]],
                 device=device,
+                dtype=torch.float32,
             ).inverse()
             self.intergral = torch.zeros(nworld, 3, device=device)
             self.pre_omega = torch.zeros(nworld, 3, device=device)
