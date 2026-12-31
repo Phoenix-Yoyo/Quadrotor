@@ -1,8 +1,8 @@
 import numpy as np
-from scipy.spatial.transform import Rotation
+
 
 class PIDController:
-    def __init__(self, mass, g, kp, ki, kd, dt, kp_att, kd_att, d, c):
+    def __init__(self, mass, g, kp, ki, kd, dt, kp_att):
         self.mass = mass
         self.g = g
         self.kp = np.array(kp)
@@ -10,35 +10,57 @@ class PIDController:
         self.kd = np.array(kd)
         self.dt = dt
         self.kp_att = np.array(kp_att)
-        self.kd_att = np.array(kd_att)
         self.integral = np.zeros(3)
-        self.m_inv = np.linalg.inv([[1, 1, 1, 1],
-                      [-d, d, d, -d],
-                      [-d, d, -d, d],
-                      [-c, -c, c, c]])
 
     def reset(self):
         self.integral = np.zeros(3)
 
-    def compute(self, qpos, qvel, target_pos, target_vel=np.zeros(3), target_acc=np.zeros(3)):
+    def compute(
+        self, qpos, qvel, target_pos, target_vel=np.zeros(3), target_acc=np.zeros(3)
+    ):
         pos = qpos[:3]
         vel = qvel[:3]
-        quat = np.array([qpos[4], qpos[5], qpos[6], qpos[3]])
-        omega = qvel[3:6]
-        euler = Rotation.from_quat(quat).as_euler('xyz')
+        quat = qpos[3:7]
         err = target_pos - pos
         err_vel = target_vel - vel
 
         self.integral = np.clip(self.integral + err * self.dt, -2.0, 2.0)
         a_des = target_acc + self.kp * err + self.ki * self.integral + self.kd * err_vel
-        T = self.mass * (self.g + a_des[2]) / np.cos(euler[0]) / np.cos(euler[1])
-        pitch_des = np.clip(np.arctan2(a_des[0] * np.cos(euler[2])+ a_des[1] * np.sin(euler[2]), self.g + a_des[2]), -0.5, 0.5)
-        roll_des = np.clip(np.arctan2((a_des[0] * np.sin(euler[2]) - a_des[1] * np.cos(euler[2])) * np.cos(pitch_des), self.g + a_des[2]), -0.5, 0.5)
+        f_des = self.mass * (a_des + np.array([0, 0, self.g]))
+        f_des[2] = max(f_des[2], 1e-8)
+        z_b = [
+            2 * (quat[1] * quat[3] + quat[0] * quat[2]),
+            2 * (quat[2] * quat[3] - quat[0] * quat[1]),
+            1 - 2 * (quat[1] ** 2 + quat[2] ** 2),
+        ]
+        T = np.clip(np.dot(f_des, z_b), 0, 4 * 14.715)
+        z_b_des = f_des / np.maximum(1e-8, np.linalg.norm(f_des))
+        q_des_raw = np.array([1 + z_b_des[2], -z_b_des[1], z_b_des[0], 0])
+        q_des = q_des_raw / np.maximum(1e-8, np.linalg.norm(q_des_raw))
+        quat = (
+            [-quat[0], -quat[1], -quat[2], -quat[3]]
+            if np.dot(quat, q_des) < 0
+            else quat
+        )
+        quat_inv = quat * np.array([1, -1, -1, -1])
+        x_err = (
+            quat_inv[0] * q_des[1]
+            + quat_inv[1] * q_des[0]
+            + quat_inv[2] * q_des[3]
+            - quat_inv[3] * q_des[2]
+        )
+        y_err = (
+            quat_inv[0] * q_des[2]
+            - quat_inv[1] * q_des[3]
+            + quat_inv[2] * q_des[0]
+            + quat_inv[3] * q_des[1]
+        )
+        z_err = (
+            quat_inv[0] * q_des[3]
+            + quat_inv[1] * q_des[2]
+            - quat_inv[2] * q_des[1]
+            + quat_inv[3] * q_des[0]
+        )
+        w_des = np.clip(2 * self.kp_att * [x_err, y_err, z_err], -5.0, 5.0)
 
-        tau_x = self.kp_att[0] * (roll_des - euler[0]) - self.kd_att[0] * omega[0]
-        tau_y = self.kp_att[1] * (pitch_des - euler[1]) - self.kd_att[1] * omega[1]
-        tau_z = self.kp_att[2] * (0 - euler[2]) - self.kd_att[2] * omega[2]
-
-        f = np.clip(self.m_inv @ np.array([T, tau_x, tau_y, tau_z]), 0, 14.715)
-
-        return f
+        return np.array([T, w_des[0], w_des[1], w_des[2]])

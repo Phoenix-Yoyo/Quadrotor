@@ -22,6 +22,18 @@ parser.add_argument(
     action="store_false",
     help="Disable random episode-length initialization",
 )
+parser.add_argument(
+    "--continue_training",
+    action="store_true",
+    help="Continue training from a previous checkpoint",
+)
+parser.add_argument("--path", type=str, default=None, help="Path to load model from")
+parser.add_argument(
+    "--file_name",
+    type=str,
+    default=None,
+    help="File name of the model to load (without .pt)",
+)
 parser.add_argument("--device", type=str, default="cuda:0", help="Device to use")
 
 args = parser.parse_args()
@@ -36,4 +48,7 @@ rl_controller.train(
     entropy_coef=args.entropy_coef,
     num_learning_iterations=args.num_learning_iterations,
     init_at_random_ep_len=args.init_at_random_ep_len,
+    continue_training=args.continue_training,
+    path=args.path,
+    file_name=args.file_name,
 )

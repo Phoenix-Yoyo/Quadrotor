@@ -23,7 +23,7 @@ rl = RLController(device=args.device)
 rl.load(args.path)
 viewer = sim.viewer()
 
-traj = Lissajous(a=1, b=2, c=1, delta=0, z=1.5, A=2.5, B=2.5, C=0, omega=0.6)
+traj = Lissajous(a=1, b=2, c=1, delta_x=0, delta_y=0, delta_z=0, z=5, A=2.5, B=2.5, C=2.5, omega=0.6)
 
 err_history = []
 
@@ -45,7 +45,14 @@ while viewer.is_running():
     )
     ctrl = np.clip(rl.eval(obs)[0], -1, 1)
     pre_ctrl = ctrl
-    ctrl = ((ctrl + 1) / 2) * 14.715
+    ctrl = np.array(
+        [
+            4 * 14.715 * (ctrl[0] + 1) / 2,
+            5 * ctrl[1],
+            5 * ctrl[2],
+            5 * ctrl[3],
+        ]
+    )
     for _ in range(5):
         sim.step(ctrl=ctrl)
     err_history.append(error_pos.copy())

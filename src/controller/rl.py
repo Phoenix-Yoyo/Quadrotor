@@ -20,8 +20,15 @@ class RLController:
         entropy_coef=0.001,
         num_learning_iterations=1000,
         init_at_random_ep_len=True,
+        continue_training=False,
+        path: str | None = None,
+        file_name: str | None = None,
     ):
-        log_dir = f"logs/{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+        log_dir = (
+            f"logs/{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+            if path is None
+            else path
+        )
 
         env = QuadEnv(
             num_envs=num_envs,
@@ -54,7 +61,7 @@ class RLController:
                 "algorithm": {
                     "class_name": "PPO",
                     "entropy_coef": entropy_coef,
-                    "desired_kl": 0.005,
+                    "desired_kl": 0.01,
                 },
                 "actor": {
                     "class_name": "MLPModel",
@@ -66,6 +73,11 @@ class RLController:
             device=self.device,
             log_dir=log_dir,
         )
+
+        if continue_training:
+            if path is None or file_name is None:
+                raise ValueError("path and file_name are required when continue_training is enabled")
+            runner.load(path=f"{path}/{file_name.removesuffix('.pt')}.pt")
 
         runner.learn(
             num_learning_iterations=num_learning_iterations,
