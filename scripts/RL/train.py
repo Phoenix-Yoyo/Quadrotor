@@ -29,7 +29,7 @@ parser.add_argument(
 )
 parser.add_argument("--path", type=str, default=None, help="Path to load model from")
 parser.add_argument(
-    "--file_name",
+    "--filename",
     type=str,
     default=None,
     help="File name of the model to load (without .pt)",
@@ -50,5 +50,5 @@ rl_controller.train(
     init_at_random_ep_len=args.init_at_random_ep_len,
     continue_training=args.continue_training,
     path=args.path,
-    file_name=args.file_name,
+    file_name=args.filename,
 )

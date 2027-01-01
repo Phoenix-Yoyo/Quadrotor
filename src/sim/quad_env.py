@@ -127,7 +127,7 @@ class QuadEnv(VecEnv):
         omega3 = 3
         omega4 = 0.1
         omega5 = 0.1
-        omega6 = 0.2
+        omega6 = 0.3
         omega7 = 1.5
 
         reward = (
