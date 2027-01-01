@@ -29,7 +29,7 @@ parser.add_argument(
 )
 parser.add_argument("--path", type=str, default=None, help="Path to load model from")
 parser.add_argument(
-    "--file_name",
+    "--filename",
     type=str,
     default=None,
     help="File name of the model to load (without .pt)",
@@ -37,6 +37,11 @@ parser.add_argument(
 parser.add_argument("--device", type=str, default="cuda:0", help="Device to use")
 
 args = parser.parse_args()
+
+if bool(args.continue_training) != bool(args.path and args.filename):
+    raise ValueError(
+        "If --continue_training is set, both --path and --filename must be provided."
+    )
 
 rl_controller = RLController(
     device=args.device,
@@ -50,5 +55,5 @@ rl_controller.train(
     init_at_random_ep_len=args.init_at_random_ep_len,
     continue_training=args.continue_training,
     path=args.path,
-    file_name=args.file_name,
+    file_name=args.filename,
 )

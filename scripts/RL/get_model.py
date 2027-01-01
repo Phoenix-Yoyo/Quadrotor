@@ -63,7 +63,8 @@ runner = OnPolicyRunner(
     device=args.device,
 )
 
-runner.load(path=f"{args.path}/{args.filename}")
+runner.load(path=f"{args.path}/{args.filename.removesuffix('.pt')}.pt")
+
 runner.export_policy_to_jit(
-    path=f"{args.path}/exported", filename=f"policy_{args.filename}.pt"
+    path=f"{args.path}/exported", filename=f"policy_{args.filename.removesuffix('.pt')}.pt"
 )
