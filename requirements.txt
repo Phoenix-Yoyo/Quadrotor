@@ -1,0 +1,16 @@
+# Core DL & Tensor
+torch
+tensordict
+
+# Physics Simulation & GPU Acceleration
+mujoco
+mujoco-warp
+warp-lang
+
+# RL Training & Logging
+rsl-rl-lib
+tensorboard
+
+# Math & Visualization
+numpy
+matplotlib
