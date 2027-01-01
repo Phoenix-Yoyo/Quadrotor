@@ -38,6 +38,11 @@ parser.add_argument("--device", type=str, default="cuda:0", help="Device to use"
 
 args = parser.parse_args()
 
+if bool(args.countinue_training) != bool(args.path and args.filename):
+    raise ValueError(
+        "If --continue_training is set, both --path and --filename must be provided."
+    )
+
 rl_controller = RLController(
     device=args.device,
 )
