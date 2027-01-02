@@ -80,7 +80,7 @@ class QuadEnv(VecEnv):
     ) -> tuple[TensorDict, torch.Tensor, torch.Tensor, dict]:
         actions_real = torch.stack(
             [
-                (torch.clamp(actions[:, 0], -1, 1) + 1) / 2 * 4 * 14.715,
+                (torch.clamp(actions[:, 0], -1, 1) + 1) / 2,
                 (torch.clamp(actions[:, 1], -1, 1)) * 5,
                 (torch.clamp(actions[:, 2], -1, 1)) * 5,
                 (torch.clamp(actions[:, 3], -1, 1)) * 5,

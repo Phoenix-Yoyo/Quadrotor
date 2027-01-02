@@ -20,7 +20,9 @@ PID = PIDController(
     dt=sim.m.opt.timestep,
 )
 
-traj = Lissajous(a=1, b=2, c=1, delta_x=0, delta_y=0, delta_z=0, z=5, A=2.5, B=2.5, C=2.5, omega=0.6)
+traj = Lissajous(
+    a=1, b=2, c=1, delta_x=0, delta_y=0, delta_z=0, z=5, A=2.5, B=2.5, C=2.5, omega=0.6
+)
 
 viewer = sim.viewer()
 
@@ -35,15 +37,15 @@ while viewer.is_running():
     if sim.v.time > 2:
         err_history.append(qpos[0:3] - target_pos)
         target_pos, target_vel, target_acc = traj.reference(sim.v.time - 2, T_ramp=3)
-    sim.step(
-        ctrl=PID.compute(
-            qpos=qpos,
-            qvel=qvel,
-            target_pos=target_pos,
-            target_vel=target_vel,
-            target_acc=target_acc,
-        )
+    ctrl = PID.compute(
+        qpos=qpos,
+        qvel=qvel,
+        target_pos=target_pos,
+        target_vel=target_vel,
+        target_acc=target_acc,
     )
+    ctrl[0] = np.clip(ctrl[0], -1, 1)
+    sim.step(ctrl=ctrl)
     viewer.sync()
     time.sleep(sim.m.opt.timestep)
 

@@ -1,4 +1,4 @@
-<mujoco model="quadrotor">
+<mujoco model="stacker">
   <option density="1.2" viscosity="0.00002" integrator="RK4" />
   <asset>
     <texture type="skybox" builtin="gradient" rgb1="0.25 0.33 0.42" rgb2="0.35 0.43 0.52" width="512" height="3072"/>
@@ -11,9 +11,9 @@
     <body name="quadrotor" pos="0 0 0.098">
       <freejoint name="root"/>
       <geom name="body" type="box" size="0.08 0.08 0.04" pos="0 0 0" rgba="1 0 0 1" mass="1.7005"/>
-      <geom name="rotor_1" type="cylinder" size="0.127 0.004" pos="0.177 0.177 0.03" rgba="1 0 0 1" mass="0.073" contype="0" conaffinity="0"/>
+      <geom name="rotor_1" type="cylinder" size="0.127 0.004" pos="0.177 -0.177 0.03" rgba="1 0 0 1" mass="0.073" contype="0" conaffinity="0"/>
       <geom name="rotor_2" type="cylinder" size="0.127 0.004" pos="-0.177 0.177 0.03" rgba="1 0 0 1" mass="0.073" contype="0" conaffinity="0"/>
-      <geom name="rotor_3" type="cylinder" size="0.127 0.004" pos="0.177 -0.177 0.03" rgba="1 0 0 1" mass="0.073" contype="0" conaffinity="0"/>
+      <geom name="rotor_3" type="cylinder" size="0.127 0.004" pos="0.177 0.177 0.03" rgba="1 0 0 1" mass="0.073" contype="0" conaffinity="0"/>
       <geom name="rotor_4" type="cylinder" size="0.127 0.004" pos="-0.177 -0.177 0.03" rgba="1 0 0 1" mass="0.073" contype="0" conaffinity="0"/>
       <geom type="capsule" size="0.008" mass="0.073" fromto="-0.11 0.09 -0.09 0.11 0.09 -0.09" rgba="1 0 0 1"/>
       <geom type="capsule" size="0.008" mass="0.073" fromto="-0.11 -0.09 -0.09 0.11 -0.09 -0.09" rgba="1 0 0 1" />
@@ -25,10 +25,10 @@
     </body>
   </worldbody>
   <actuator>
-    <motor name="motor_1" site="thrust_1" ctrllimited="true" ctrlrange="0 14.715" gear="0 0 1 0 0 -0.0155" />
-    <motor name="motor_2" site="thrust_2" ctrllimited="true" ctrlrange="0 14.715" gear="0 0 1 0 0 -0.0155" />
-    <motor name="motor_3" site="thrust_3" ctrllimited="true" ctrlrange="0 14.715" gear="0 0 1 0 0 0.0155" />
-    <motor name="motor_4" site="thrust_4" ctrllimited="true" ctrlrange="0 14.715" gear="0 0 1 0 0 0.0155" />
+    <motor name="motor_1" site="thrust_1" ctrllimited="true" ctrlrange="0 1" gear="0 0 14.715 0 0 -0.45" />
+    <motor name="motor_2" site="thrust_2" ctrllimited="true" ctrlrange="0 1" gear="0 0 14.715 0 0 -0.45" />
+    <motor name="motor_3" site="thrust_3" ctrllimited="true" ctrlrange="0 1" gear="0 0 14.715 0 0 0.45" />
+    <motor name="motor_4" site="thrust_4" ctrllimited="true" ctrlrange="0 1" gear="0 0 14.715 0 0 0.45" />
   </actuator>
   <sensor>
     <accelerometer name="imu_acc" site="imu"/>

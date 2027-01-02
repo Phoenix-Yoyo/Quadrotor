@@ -47,7 +47,7 @@ while viewer.is_running():
     pre_ctrl = ctrl
     ctrl = np.array(
         [
-            4 * 14.715 * (ctrl[0] + 1) / 2,
+            (ctrl[0] + 1) / 2,
             5 * ctrl[1],
             5 * ctrl[2],
             5 * ctrl[3],
