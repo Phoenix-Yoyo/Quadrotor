@@ -63,4 +63,4 @@ class PIDController:
         )
         w_des = np.clip(2 * self.kp_att * [x_err, y_err, z_err], -5.0, 5.0)
 
-        return np.array([T, w_des[0], w_des[1], w_des[2]])
+        return np.array([T / (4 * 14.715), w_des[0], w_des[1], w_des[2]])

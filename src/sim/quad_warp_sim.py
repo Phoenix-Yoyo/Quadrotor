@@ -23,7 +23,7 @@ class QuadWarpSim:
             self.ki = torch.tensor([0.65, 0.65, 0.35], device=device)
             self.kd = torch.tensor([0.0, 0.0, 0.0], device=device)
             d = 0.177
-            c = 0.0155
+            c = 0.45 / 14.715
             self.m_inv = torch.tensor(
                 [[1, 1, 1, 1], [-d, d, d, -d], [-d, d, -d, d], [-c, -c, c, c]],
                 device=device,
@@ -36,6 +36,7 @@ class QuadWarpSim:
             self.reset()
 
     def step(self, ctrl: torch.Tensor | None = None):
+        t_total = ctrl[0] * 14.715 * 4
         if ctrl is not None:
             self.intergral = torch.clamp(
                 self.intergral + (ctrl[:, 1:] - self.qvel[:, 3:]) * self.dt,
@@ -49,11 +50,15 @@ class QuadWarpSim:
             )
             self.pre_omega = self.qvel[:, 3:].clone()
 
-            f = torch.clamp(
+            t_total = ctrl[:, 0] * 4 * 14.715
+            f_newton = (
                 torch.stack([ctrl[:, 0], tau[:, 0], tau[:, 1], tau[:, 2]], dim=-1)
-                @ self.m_inv.T,
+                @ self.m_inv.T
+            )
+            f = torch.clamp(
+                f_newton / 14.715,
                 0,
-                14.715,
+                1,
             )
             self.ctrl[:] = f
         wp.capture_launch(self.capture.graph)

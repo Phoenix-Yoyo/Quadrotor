@@ -14,7 +14,7 @@ class QuadSim:
         self.ki = np.array([0.65, 0.65, 0.35])
         self.kd = np.array([0.0, 0.0, 0.0])
         d = 0.177
-        c = 0.0155
+        c = 0.45 / 14.715
         self.m_inv = np.linalg.inv(
             [[1, 1, 1, 1], [-d, d, d, -d], [-d, d, -d, d], [-c, -c, c, c]]
         )
@@ -34,8 +34,10 @@ class QuadSim:
             )
             self.pre_omega = self.v.qvel[3:].copy()
 
+            t_total = ctrl[0] * 4 * 14.715
+            f_newton = self.m_inv @ np.array([t_total, tau[0], tau[1], tau[2]])
             f = np.clip(
-                self.m_inv @ np.array([ctrl[0], tau[0], tau[1], tau[2]]), 0, 14.715
+                f_newton / 14.715, 0, 1
             )
             self.v.ctrl[:] = f
         mujoco.mj_step(self.m, self.v)
