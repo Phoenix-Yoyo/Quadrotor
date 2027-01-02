@@ -36,8 +36,8 @@ class QuadWarpSim:
             self.reset()
 
     def step(self, ctrl: torch.Tensor | None = None):
-        t_total = ctrl[0] * 14.715 * 4
         if ctrl is not None:
+            t_total = ctrl[0] * 14.715 * 4
             self.intergral = torch.clamp(
                 self.intergral + (ctrl[:, 1:] - self.qvel[:, 3:]) * self.dt,
                 -2.0,
@@ -52,7 +52,7 @@ class QuadWarpSim:
 
             t_total = ctrl[:, 0] * 4 * 14.715
             f_newton = (
-                torch.stack([ctrl[:, 0], tau[:, 0], tau[:, 1], tau[:, 2]], dim=-1)
+                torch.stack([t_total, tau[:, 0], tau[:, 1], tau[:, 2]], dim=-1)
                 @ self.m_inv.T
             )
             f = torch.clamp(
