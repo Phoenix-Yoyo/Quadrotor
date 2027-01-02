@@ -44,7 +44,7 @@ while viewer.is_running():
         target_vel=target_vel,
         target_acc=target_acc,
     )
-    ctrl[0] = np.clip(ctrl[0] / 4 * 14.715, -1, 1)
+    ctrl[0] = np.clip(ctrl[0], -1, 1)
     sim.step(ctrl=ctrl)
     viewer.sync()
     time.sleep(sim.m.opt.timestep)
